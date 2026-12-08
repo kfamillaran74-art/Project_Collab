@@ -2,14 +2,20 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'app_ui.dart';
+import 'event_flow.dart';
+import 'event_store.dart';
+
 void main() => runApp(const TripCircleApp());
 
 class TripCircleApp extends StatelessWidget {
-  const TripCircleApp({super.key});
+  const TripCircleApp({super.key, this.store = const FileEventStore()});
 
-  static const ink = Color(0xFF192642);
-  static const blue = Color(0xFF546CEB);
-  static const background = Color(0xFFF8F9FD);
+  final EventStore store;
+
+  static const ink = TripCircleColors.ink;
+  static const blue = TripCircleColors.blue;
+  static const background = TripCircleColors.background;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -22,12 +28,14 @@ class TripCircleApp extends StatelessWidget {
       textTheme: Theme.of(context).textTheme
           .apply(bodyColor: ink, displayColor: ink),
     ),
-    home: const SplashPage(),
+    home: SplashPage(store: store),
   );
 }
 
 class SplashPage extends StatefulWidget {
-  const SplashPage({super.key});
+  const SplashPage({super.key, required this.store});
+
+  final EventStore store;
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -42,7 +50,9 @@ class _SplashPageState extends State<SplashPage> {
     _timer = Timer(const Duration(milliseconds: 1200), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const WelcomePage()),
+        MaterialPageRoute<void>(
+          builder: (_) => WelcomePage(store: widget.store),
+        ),
       );
     });
   }
@@ -88,7 +98,9 @@ class _SplashPageState extends State<SplashPage> {
 }
 
 class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key});
+  const WelcomePage({super.key, required this.store});
+
+  final EventStore store;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -132,13 +144,26 @@ class WelcomePage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 34),
-              _PrimaryButton(
+              TripCircleButton(
                 label: 'Create an event',
                 icon: Icons.arrow_forward_rounded,
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const CreateEventPage(),
+                    builder: (_) => CreateEventPage(store: store),
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MyEventsPage(store: store),
+                    ),
+                  ),
+                  icon: const Icon(Icons.event_note_outlined),
+                  label: const Text('My events'),
                 ),
               ),
               const SizedBox(height: 18),
@@ -394,309 +419,6 @@ class _FeatureChip extends StatelessWidget {
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
         ),
       ],
-    ),
-  );
-}
-
-class _PrimaryButton extends StatelessWidget {
-  const _PrimaryButton({
-    required this.label,
-    required this.onPressed,
-    this.icon,
-  });
-
-  final String label;
-  final VoidCallback onPressed;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 58,
-    width: double.infinity,
-    child: FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: TripCircleApp.blue,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (icon != null) ...[const SizedBox(width: 12), Icon(icon)],
-        ],
-      ),
-    ),
-  );
-}
-
-class CreateEventPage extends StatefulWidget {
-  const CreateEventPage({super.key});
-
-  @override
-  State<CreateEventPage> createState() => _CreateEventPageState();
-}
-
-class _CreateEventPageState extends State<CreateEventPage> {
-  int days = 1;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: TripCircleApp.background,
-      title: const Text('Create an event'),
-    ),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(26, 24, 26, 28),
-            children: [
-              const Text(
-                'FIRST, THE DAYS',
-                style: TextStyle(
-                  color: TripCircleApp.blue,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                  letterSpacing: 1.4,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'How many days is your event?',
-                style: Theme.of(context).textTheme.headlineMedium
-                    ?.copyWith(fontWeight: FontWeight.w800, height: 1.15),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'We’ll make a space to plan activities for every day.',
-                style: TextStyle(
-                  color: Color(0xFF68748D),
-                  fontSize: 16,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 36),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 25,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(25),
-                  border: Border.all(color: const Color(0xFFE6E9F3)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton.filledTonal(
-                      tooltip: 'Remove a day',
-                      onPressed: days > 1 ? () => setState(() => days--) : null,
-                      icon: const Icon(Icons.remove_rounded),
-                    ),
-                    Column(
-                      children: [
-                        Text(
-                          '$days',
-                          style: const TextStyle(
-                            fontSize: 58,
-                            height: 1,
-                            fontWeight: FontWeight.w800,
-                            color: TripCircleApp.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          days == 1 ? 'day' : 'days',
-                          style: const TextStyle(color: Color(0xFF68748D)),
-                        ),
-                      ],
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: 'Add a day',
-                      onPressed: days < 60
-                          ? () => setState(() => days++)
-                          : null,
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Choose the length now. You can plan each day next.',
-                style: TextStyle(color: Color(0xFF68748D), fontSize: 14),
-              ),
-              const SizedBox(height: 42),
-              _PrimaryButton(
-                label: 'Plan the days',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => DayPlanPage(days: days),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class DayPlanPage extends StatefulWidget {
-  const DayPlanPage({super.key, required this.days});
-
-  final int days;
-
-  @override
-  State<DayPlanPage> createState() => _DayPlanPageState();
-}
-
-class _DayPlanPageState extends State<DayPlanPage> {
-  late final List<List<String>> activities = List.generate(
-    widget.days,
-    (_) => [],
-  );
-  int selectedDay = 0;
-
-  Future<void> addActivity() async {
-    var draft = '';
-    final targetDay = selectedDay;
-    final activity = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Add to Day ${targetDay + 1}'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'e.g. Visit the museum'),
-          onChanged: (value) => draft = value,
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(draft.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || activity == null || activity.isEmpty) return;
-    setState(() => activities[targetDay].add(activity));
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: TripCircleApp.background,
-      title: const Text('Your day plan'),
-    ),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Every day has a story.',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 7),
-                const Text(
-                  'Add activities and shape the plan as you go.',
-                  style: TextStyle(color: Color(0xFF68748D)),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  height: 45,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: widget.days,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) => ChoiceChip(
-                      label: Text('Day ${index + 1}'),
-                      selected: selectedDay == index,
-                      onSelected: (_) => setState(() => selectedDay = index),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: activities[selectedDay].isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.edit_calendar_rounded,
-                                size: 58,
-                                color: TripCircleApp.blue,
-                              ),
-                              const SizedBox(height: 15),
-                              Text(
-                                'Nothing planned for Day ${selectedDay + 1} yet.',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'Start with one activity.',
-                                style: TextStyle(color: Color(0xFF68748D)),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.separated(
-                          itemCount: activities[selectedDay].length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) => Card(
-                            color: Colors.white,
-                            child: ListTile(
-                              leading: const Icon(
-                                Icons.place_outlined,
-                                color: TripCircleApp.blue,
-                              ),
-                              title: Text(activities[selectedDay][index]),
-                              trailing: IconButton(
-                                tooltip: 'Remove activity',
-                                icon: const Icon(Icons.close_rounded),
-                                onPressed: () => setState(
-                                  () => activities[selectedDay].removeAt(index),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-                _PrimaryButton(
-                  label: 'Add activity',
-                  icon: Icons.add_rounded,
-                  onPressed: addActivity,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     ),
   );
 }
