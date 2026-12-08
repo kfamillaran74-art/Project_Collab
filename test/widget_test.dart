@@ -1,13 +1,21 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tripcircle/main.dart';
 
 void main() {
+  Future<void> showWelcome(WidgetTester tester) async {
+    await tester.pumpWidget(const TripCircleApp());
+    expect(find.byType(SplashPage), findsOneWidget);
+    expect(find.text('Make plans. Make memories.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('welcome fits a narrow phone viewport', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const TripCircleApp());
+    await showWelcome(tester);
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(find.text('Create an event'), 220);
     expect(tester.takeException(), isNull);
@@ -16,7 +24,7 @@ void main() {
   testWidgets('welcome opens a plan with the selected number of days', (
     tester,
   ) async {
-    await tester.pumpWidget(const TripCircleApp());
+    await showWelcome(tester);
 
     expect(find.text('Make plans.\nMake memories.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Create an event'), 250);

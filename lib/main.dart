@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const TripCircleApp());
 
@@ -20,7 +22,68 @@ class TripCircleApp extends StatelessWidget {
       textTheme: Theme.of(context).textTheme
           .apply(bodyColor: ink, displayColor: ink),
     ),
-    home: const WelcomePage(),
+    home: const SplashPage(),
+  );
+}
+
+class SplashPage extends StatefulWidget {
+  const SplashPage({super.key});
+
+  @override
+  State<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<SplashPage> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 1200), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const WelcomePage()),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: TripCircleApp.background,
+    body: SafeArea(
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/branding/splash_logo.png',
+              width: 150,
+              height: 150,
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'tripcircle',
+              style: TextStyle(
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.4,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Make plans. Make memories.',
+              style: TextStyle(color: Color(0xFF68748D), fontSize: 15),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
@@ -99,15 +162,7 @@ class _Brand extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Container(
-        width: 43,
-        height: 43,
-        decoration: BoxDecoration(
-          color: TripCircleApp.blue,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Icon(Icons.route_rounded, color: Colors.white, size: 25),
-      ),
+      Image.asset('assets/branding/splash_logo.png', width: 43, height: 43),
       const SizedBox(width: 11),
       const Text(
         'tripcircle',
