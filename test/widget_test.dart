@@ -1,8 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tripcircle/event_store.dart';
 import 'package:tripcircle/main.dart';
 import 'package:tripcircle/preview_auth_store.dart';
+import 'package:tripcircle/social_store.dart';
+import 'package:tripcircle/social_flow.dart';
+
+class MemorySocialStore implements SocialStore {
+  SocialData data = const SocialData();
+
+  @override
+  Future<SocialData> load() => SynchronousFuture(data);
+
+  @override
+  Future<void> save(SocialData value) {
+    data = value;
+    return SynchronousFuture(null);
+  }
+}
 
 class MemoryPreviewAuthStore implements PreviewAuthStore {
   LocalProfile? profile;
@@ -156,4 +172,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Summer getaway'), findsOneWidget);
   });
+
+  testWidgets(
+    'friends, inbox, and event invitations preview on a narrow phone',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final events = MemoryEventStore();
+      final social = MemorySocialStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AppShell(
+            store: events,
+            authStore: MemoryPreviewAuthStore(),
+            socialStore: social,
+            profile: const LocalProfile(
+              name: 'Alex',
+              email: 'alex@example.com',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Friends'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-search')), 'maya');
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(social.data.sentRequests, contains('maya'));
+
+      await tester.tap(find.text('Inbox'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Preview an incoming invitation'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.text('Event invitations'), findsOneWidget);
+      expect(find.text('No event invitations right now.'), findsNothing);
+      final inboxList = find.descendant(
+        of: find.byType(InboxPage),
+        matching: find.byType(ListView),
+      );
+      await tester.drag(inboxList, const Offset(0, -230));
+      await tester.pumpAndSettle();
+      expect(find.text('Weekend camp'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+      await tester.pumpAndSettle();
+      await tester.drag(inboxList, const Offset(0, -140));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Accept friend request'));
+      await tester.pumpAndSettle();
+      expect(social.data.friends, contains('maya'));
+      expect(
+        events.events.any((event) => event.title == 'Demo weekend camp'),
+        isTrue,
+      );
+      await tester.tap(find.text('Events'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demo weekend camp'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Invite people'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('invite-search')), 'nina');
+      await tester.pump();
+      await tester.tap(find.text('Invite'));
+      await tester.pumpAndSettle();
+      expect(find.text('Invited'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

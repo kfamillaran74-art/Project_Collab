@@ -6,6 +6,8 @@ import 'app_ui.dart';
 import 'event_flow.dart';
 import 'event_store.dart';
 import 'preview_auth_store.dart';
+import 'social_flow.dart';
+import 'social_store.dart';
 
 void main() => runApp(const TripCircleApp());
 
@@ -14,10 +16,12 @@ class TripCircleApp extends StatelessWidget {
     super.key,
     this.store = const FileEventStore(),
     this.authStore = const FilePreviewAuthStore(),
+    this.socialStore = const FileSocialStore(),
   });
 
   final EventStore store;
   final PreviewAuthStore authStore;
+  final SocialStore socialStore;
 
   static const ink = TripCircleColors.ink;
   static const blue = TripCircleColors.blue;
@@ -34,15 +38,25 @@ class TripCircleApp extends StatelessWidget {
       textTheme: Theme.of(context).textTheme
           .apply(bodyColor: ink, displayColor: ink),
     ),
-    home: SplashPage(store: store, authStore: authStore),
+    home: SplashPage(
+      store: store,
+      authStore: authStore,
+      socialStore: socialStore,
+    ),
   );
 }
 
 class SplashPage extends StatefulWidget {
-  const SplashPage({super.key, required this.store, required this.authStore});
+  const SplashPage({
+    super.key,
+    required this.store,
+    required this.authStore,
+    required this.socialStore,
+  });
 
   final EventStore store;
   final PreviewAuthStore authStore;
+  final SocialStore socialStore;
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -58,8 +72,11 @@ class _SplashPageState extends State<SplashPage> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              WelcomePage(store: widget.store, authStore: widget.authStore),
+          builder: (_) => WelcomePage(
+            store: widget.store,
+            authStore: widget.authStore,
+            socialStore: widget.socialStore,
+          ),
         ),
       );
     });
@@ -106,10 +123,16 @@ class _SplashPageState extends State<SplashPage> {
 }
 
 class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key, required this.store, required this.authStore});
+  const WelcomePage({
+    super.key,
+    required this.store,
+    required this.authStore,
+    required this.socialStore,
+  });
 
   final EventStore store;
   final PreviewAuthStore authStore;
+  final SocialStore socialStore;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -161,6 +184,7 @@ class WelcomePage extends StatelessWidget {
                     builder: (_) => PreviewAuthPage(
                       store: store,
                       authStore: authStore,
+                      socialStore: socialStore,
                       isSignUp: true,
                     ),
                   ),
@@ -175,6 +199,7 @@ class WelcomePage extends StatelessWidget {
                       builder: (_) => PreviewAuthPage(
                         store: store,
                         authStore: authStore,
+                        socialStore: socialStore,
                         isSignUp: false,
                       ),
                     ),
@@ -203,11 +228,13 @@ class PreviewAuthPage extends StatefulWidget {
     super.key,
     required this.store,
     required this.authStore,
+    required this.socialStore,
     required this.isSignUp,
   });
 
   final EventStore store;
   final PreviewAuthStore authStore;
+  final SocialStore socialStore;
   final bool isSignUp;
 
   @override
@@ -262,6 +289,7 @@ class _PreviewAuthPageState extends State<PreviewAuthPage> {
           builder: (_) => AppShell(
             store: widget.store,
             authStore: widget.authStore,
+            socialStore: widget.socialStore,
             profile: profile,
           ),
         ),
@@ -373,6 +401,7 @@ class _PreviewAuthPageState extends State<PreviewAuthPage> {
                       builder: (_) => PreviewAuthPage(
                         store: widget.store,
                         authStore: widget.authStore,
+                        socialStore: widget.socialStore,
                         isSignUp: !widget.isSignUp,
                       ),
                     ),
@@ -397,11 +426,13 @@ class AppShell extends StatefulWidget {
     super.key,
     required this.store,
     required this.authStore,
+    required this.socialStore,
     required this.profile,
   });
 
   final EventStore store;
   final PreviewAuthStore authStore;
+  final SocialStore socialStore;
   final LocalProfile profile;
 
   @override
@@ -427,62 +458,69 @@ class _AppShellState extends State<AppShell> {
 
   void signOut() => Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          WelcomePage(store: widget.store, authStore: widget.authStore),
+      builder: (_) => WelcomePage(
+        store: widget.store,
+        authStore: widget.authStore,
+        socialStore: widget.socialStore,
+      ),
     ),
     (_) => false,
   );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: tab == 0
-        ? MyEventsPage(
-            key: eventsKey,
-            store: widget.store,
-            initialEvent: latestEvent,
-            showCreateAction: false,
-          )
-        : Scaffold(
-            appBar: AppBar(title: const Text('Profile')),
-            body: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: ListView(
-                    padding: const EdgeInsets.all(26),
-                    children: [
-                      const CircleAvatar(
-                        radius: 34,
-                        child: Icon(Icons.person_rounded, size: 35),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        widget.profile.name,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.profile.email,
-                        style: const TextStyle(
-                          color: TripCircleColors.secondaryText,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'On-device preview · This profile is not a secure account. Events remain on this phone.',
-                      ),
-                      const SizedBox(height: 24),
-                      OutlinedButton.icon(
-                        onPressed: signOut,
-                        icon: const Icon(Icons.logout_rounded),
-                        label: const Text('Sign out'),
-                      ),
-                    ],
+    body: switch (tab) {
+      0 => MyEventsPage(
+        key: eventsKey,
+        store: widget.store,
+        socialStore: widget.socialStore,
+        initialEvent: latestEvent,
+        showCreateAction: false,
+      ),
+      1 => FriendsPage(socialStore: widget.socialStore),
+      2 => InboxPage(socialStore: widget.socialStore, eventStore: widget.store),
+      _ => Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: ListView(
+                padding: const EdgeInsets.all(26),
+                children: [
+                  const CircleAvatar(
+                    radius: 34,
+                    child: Icon(Icons.person_rounded, size: 35),
                   ),
-                ),
+                  const SizedBox(height: 20),
+                  Text(
+                    widget.profile.name,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.profile.email,
+                    style: const TextStyle(
+                      color: TripCircleColors.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'On-device preview · This profile is not a secure account. Events remain on this phone.',
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: signOut,
+                    icon: const Icon(Icons.logout_rounded),
+                    label: const Text('Sign out'),
+                  ),
+                ],
               ),
             ),
           ),
+        ),
+      ),
+    },
     floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     floatingActionButton: FloatingActionButton(
       tooltip: 'Add event',
@@ -511,12 +549,24 @@ class _AppShellState extends State<AppShell> {
             selected: tab == 0,
             onTap: () => setState(() => tab = 0),
           ),
+          _BottomTab(
+            label: 'Friends',
+            icon: Icons.group_outlined,
+            selected: tab == 1,
+            onTap: () => setState(() => tab = 1),
+          ),
           const SizedBox(width: 64),
+          _BottomTab(
+            label: 'Inbox',
+            icon: Icons.mail_outline_rounded,
+            selected: tab == 2,
+            onTap: () => setState(() => tab = 2),
+          ),
           _BottomTab(
             label: 'Profile',
             icon: Icons.person_outline_rounded,
-            selected: tab == 1,
-            onTap: () => setState(() => tab = 1),
+            selected: tab == 3,
+            onTap: () => setState(() => tab = 3),
           ),
         ],
       ),
@@ -542,12 +592,13 @@ class _BottomTab extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(12),
     child: SizedBox(
-      width: 78,
+      width: 52,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             icon,
+            size: 22,
             color: selected
                 ? TripCircleColors.blue
                 : TripCircleColors.secondaryText,
@@ -555,7 +606,7 @@ class _BottomTab extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               color: selected
                   ? TripCircleColors.blue

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_ui.dart';
 import 'event_store.dart';
+import 'social_flow.dart';
+import 'social_store.dart';
 
 class CreateEventPage extends StatefulWidget {
   const CreateEventPage({super.key, required this.store, this.onCreated});
@@ -326,11 +328,13 @@ class MyEventsPage extends StatefulWidget {
     required this.store,
     this.initialEvent,
     this.showCreateAction = true,
+    this.socialStore,
   });
 
   final EventStore store;
   final TripEvent? initialEvent;
   final bool showCreateAction;
+  final SocialStore? socialStore;
 
   @override
   State<MyEventsPage> createState() => _MyEventsPageState();
@@ -357,7 +361,11 @@ class _MyEventsPageState extends State<MyEventsPage> {
   Future<void> openEvent(TripEvent event) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => DayPlanPage(store: widget.store, event: event),
+        builder: (_) => DayPlanPage(
+          store: widget.store,
+          event: event,
+          socialStore: widget.socialStore,
+        ),
       ),
     );
     if (mounted) refresh();
@@ -534,10 +542,16 @@ class _MyEventsPageState extends State<MyEventsPage> {
 }
 
 class DayPlanPage extends StatefulWidget {
-  const DayPlanPage({super.key, required this.store, required this.event});
+  const DayPlanPage({
+    super.key,
+    required this.store,
+    required this.event,
+    this.socialStore,
+  });
 
   final EventStore store;
   final TripEvent event;
+  final SocialStore? socialStore;
 
   @override
   State<DayPlanPage> createState() => _DayPlanPageState();
@@ -612,6 +626,21 @@ class _DayPlanPageState extends State<DayPlanPage> {
       appBar: AppBar(
         backgroundColor: TripCircleColors.background,
         title: Text(event.title),
+        actions: [
+          if (widget.socialStore != null)
+            IconButton(
+              tooltip: 'Invite people',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => InvitePeoplePage(
+                    event: event,
+                    socialStore: widget.socialStore!,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Center(
