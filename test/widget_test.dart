@@ -2,6 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tripcircle/event_store.dart';
 import 'package:tripcircle/main.dart';
+import 'package:tripcircle/preview_auth_store.dart';
+
+class MemoryPreviewAuthStore implements PreviewAuthStore {
+  LocalProfile? profile;
+
+  @override
+  Future<LocalProfile?> loadProfile() async => profile;
+
+  @override
+  Future<void> saveProfile(LocalProfile value) async => profile = value;
+}
 
 class MemoryEventStore implements EventStore {
   final events = <TripEvent>[];
@@ -26,8 +37,12 @@ class MemoryEventStore implements EventStore {
 }
 
 void main() {
-  Future<void> showWelcome(WidgetTester tester, EventStore store) async {
-    await tester.pumpWidget(TripCircleApp(store: store));
+  Future<void> showWelcome(
+    WidgetTester tester,
+    EventStore store,
+    PreviewAuthStore authStore,
+  ) async {
+    await tester.pumpWidget(TripCircleApp(store: store, authStore: authStore));
     expect(find.byType(SplashPage), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
@@ -37,18 +52,47 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await showWelcome(tester, MemoryEventStore());
+    await showWelcome(tester, MemoryEventStore(), MemoryPreviewAuthStore());
     expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(find.text('Create an event'), 220);
+    await tester.scrollUntilVisible(find.text('Sign up'), 220);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('an event can be created, edited, and reopened', (tester) async {
     final store = MemoryEventStore();
-    await showWelcome(tester, store);
+    final authStore = MemoryPreviewAuthStore();
+    await showWelcome(tester, store, authStore);
 
-    await tester.scrollUntilVisible(find.text('Create an event'), 250);
-    await tester.tap(find.text('Create an event'));
+    await tester.scrollUntilVisible(find.text('Sign up'), 250);
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not secure sign-in'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('profile-name')), 'Alex');
+    await tester.enterText(
+      find.byKey(const Key('profile-email')),
+      'alex@example.com',
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('auth-submit')),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(PreviewAuthPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.byKey(const Key('auth-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Events'), findsOneWidget);
+    expect(find.byTooltip('Add event'), findsOneWidget);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alex'), findsOneWidget);
+    await tester.tap(find.text('Events'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add event'));
     await tester.pumpAndSettle();
     expect(find.text('How many days is your event?'), findsOneWidget);
 
@@ -84,11 +128,31 @@ void main() {
     await tester.tap(find.text('Summer getaway'));
     await tester.pumpAndSettle();
     expect(find.text('Museum visit'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
-    await tester.pumpWidget(const SizedBox());
-    await showWelcome(tester, store);
-    await tester.scrollUntilVisible(find.text('My events'), 250);
-    await tester.tap(find.text('My events'));
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Log in'), 250);
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('profile-email')),
+      'alex@example.com',
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('auth-submit')),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(PreviewAuthPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.byKey(const Key('auth-submit')));
     await tester.pumpAndSettle();
     expect(find.text('Summer getaway'), findsOneWidget);
   });

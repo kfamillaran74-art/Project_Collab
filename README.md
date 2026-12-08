@@ -4,9 +4,9 @@ TripCircle is a Flutter app for planning trips, holidays, celebrations, and othe
 
 ## Current prototype
 
-The branded splash screen opens into a welcome page. **Create an event** asks how many days the event lasts, then collects a name, type, location, and start date. The app creates a dated plan for each day. Activities and events are saved on the device and can be reopened from **My events**.
+The branded splash screen opens into a welcome page with **Sign up** and **Log in**. These create and reopen one local preview profile on the device; there is no password or secure account yet. After entering, the bottom bar has **Events**, a centered **+** button for creating an event, and **Profile** with sign out. Creating an event asks how many days it lasts, then collects a name, type, location, and start date. The app creates a dated plan for each day. Activities and events are saved on the device and can be reopened from **Events**.
 
-Group sharing and AI item suggestions are planned features. Saved events currently stay on one device.
+Real authentication, group sharing, and AI item suggestions are planned features. The local profile does not protect or separate events, and saved events currently stay on one device.
 
 ## Run
 

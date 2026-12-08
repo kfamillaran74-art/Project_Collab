@@ -5,13 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import 'app_ui.dart';
 import 'event_flow.dart';
 import 'event_store.dart';
+import 'preview_auth_store.dart';
 
 void main() => runApp(const TripCircleApp());
 
 class TripCircleApp extends StatelessWidget {
-  const TripCircleApp({super.key, this.store = const FileEventStore()});
+  const TripCircleApp({
+    super.key,
+    this.store = const FileEventStore(),
+    this.authStore = const FilePreviewAuthStore(),
+  });
 
   final EventStore store;
+  final PreviewAuthStore authStore;
 
   static const ink = TripCircleColors.ink;
   static const blue = TripCircleColors.blue;
@@ -28,14 +34,15 @@ class TripCircleApp extends StatelessWidget {
       textTheme: Theme.of(context).textTheme
           .apply(bodyColor: ink, displayColor: ink),
     ),
-    home: SplashPage(store: store),
+    home: SplashPage(store: store, authStore: authStore),
   );
 }
 
 class SplashPage extends StatefulWidget {
-  const SplashPage({super.key, required this.store});
+  const SplashPage({super.key, required this.store, required this.authStore});
 
   final EventStore store;
+  final PreviewAuthStore authStore;
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -51,7 +58,8 @@ class _SplashPageState extends State<SplashPage> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => WelcomePage(store: widget.store),
+          builder: (_) =>
+              WelcomePage(store: widget.store, authStore: widget.authStore),
         ),
       );
     });
@@ -98,9 +106,10 @@ class _SplashPageState extends State<SplashPage> {
 }
 
 class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key, required this.store});
+  const WelcomePage({super.key, required this.store, required this.authStore});
 
   final EventStore store;
+  final PreviewAuthStore authStore;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -145,11 +154,15 @@ class WelcomePage extends StatelessWidget {
               ),
               const SizedBox(height: 34),
               TripCircleButton(
-                label: 'Create an event',
+                label: 'Sign up',
                 icon: Icons.arrow_forward_rounded,
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => CreateEventPage(store: store),
+                    builder: (_) => PreviewAuthPage(
+                      store: store,
+                      authStore: authStore,
+                      isSignUp: true,
+                    ),
                   ),
                 ),
               ),
@@ -159,23 +172,397 @@ class WelcomePage extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => MyEventsPage(store: store),
+                      builder: (_) => PreviewAuthPage(
+                        store: store,
+                        authStore: authStore,
+                        isSignUp: false,
+                      ),
                     ),
                   ),
-                  icon: const Icon(Icons.event_note_outlined),
-                  label: const Text('My events'),
+                  icon: const Icon(Icons.login_rounded),
+                  label: const Text('Log in'),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               const Center(
                 child: Text(
-                  'Every great plan starts here.',
+                  'ON-DEVICE PREVIEW · No secure account yet',
                   style: TextStyle(color: Color(0xFF8994AA), fontSize: 13),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    ),
+  );
+}
+
+class PreviewAuthPage extends StatefulWidget {
+  const PreviewAuthPage({
+    super.key,
+    required this.store,
+    required this.authStore,
+    required this.isSignUp,
+  });
+
+  final EventStore store;
+  final PreviewAuthStore authStore;
+  final bool isSignUp;
+
+  @override
+  State<PreviewAuthPage> createState() => _PreviewAuthPageState();
+}
+
+class _PreviewAuthPageState extends State<PreviewAuthPage> {
+  final formKey = GlobalKey<FormState>();
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (busy || !formKey.currentState!.validate()) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final existing = await widget.authStore.loadProfile();
+      final email = emailController.text.trim().toLowerCase();
+      LocalProfile profile;
+      if (widget.isSignUp) {
+        if (existing != null) {
+          setState(
+            () => error = 'A local profile already exists. Log in to continue.',
+          );
+          return;
+        }
+        profile = LocalProfile(name: nameController.text.trim(), email: email);
+        await widget.authStore.saveProfile(profile);
+      } else {
+        if (existing == null || existing.email.toLowerCase() != email) {
+          setState(
+            () => error = 'No local profile matches this email. Sign up on this device first.',
+          );
+          return;
+        }
+        profile = existing;
+      }
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => AppShell(
+            store: widget.store,
+            authStore: widget.authStore,
+            profile: profile,
+          ),
+        ),
+        (_) => false,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => error = 'Could not open the local profile. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(backgroundColor: TripCircleColors.background),
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Form(
+            key: formKey,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(26, 30, 26, 32),
+              children: [
+                Image.asset(
+                  'assets/branding/splash_logo.png',
+                  width: 82,
+                  height: 82,
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  widget.isSignUp ? 'Create your circle.' : 'Welcome back.',
+                  style: Theme.of(context).textTheme.headlineMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.isSignUp
+                      ? 'Start with a local profile, then plan your events.'
+                      : 'Open your events on this device.',
+                  style: const TextStyle(
+                    color: TripCircleColors.secondaryText,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 25),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF1FF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Text(
+                    'On-device preview: this is not secure sign-in. Your profile and events stay on this phone.',
+                    style: TextStyle(color: TripCircleColors.ink, height: 1.4),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                if (widget.isSignUp) ...[
+                  TextFormField(
+                    key: const Key('profile-name'),
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Your name',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter your name'
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                TextFormField(
+                  key: const Key('profile-email'),
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    return email.contains('@') &&
+                            email.split('@').last.contains('.')
+                        ? null
+                        : 'Enter a valid email';
+                  },
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 16),
+                  Text(error!, style: const TextStyle(color: Colors.red)),
+                ],
+                const SizedBox(height: 25),
+                TripCircleButton(
+                  key: const Key('auth-submit'),
+                  label: widget.isSignUp ? 'Sign up' : 'Log in',
+                  onPressed: busy ? null : submit,
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PreviewAuthPage(
+                        store: widget.store,
+                        authStore: widget.authStore,
+                        isSignUp: !widget.isSignUp,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    widget.isSignUp
+                        ? 'Already have a local profile? Log in'
+                        : 'New here? Sign up',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class AppShell extends StatefulWidget {
+  const AppShell({
+    super.key,
+    required this.store,
+    required this.authStore,
+    required this.profile,
+  });
+
+  final EventStore store;
+  final PreviewAuthStore authStore;
+  final LocalProfile profile;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int tab = 0;
+  TripEvent? latestEvent;
+  Key eventsKey = UniqueKey();
+
+  void eventCreated(TripEvent event) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      tab = 0;
+      latestEvent = event;
+      eventsKey = UniqueKey();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => latestEvent = null);
+    });
+  }
+
+  void signOut() => Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          WelcomePage(store: widget.store, authStore: widget.authStore),
+    ),
+    (_) => false,
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: tab == 0
+        ? MyEventsPage(
+            key: eventsKey,
+            store: widget.store,
+            initialEvent: latestEvent,
+            showCreateAction: false,
+          )
+        : Scaffold(
+            appBar: AppBar(title: const Text('Profile')),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: ListView(
+                    padding: const EdgeInsets.all(26),
+                    children: [
+                      const CircleAvatar(
+                        radius: 34,
+                        child: Icon(Icons.person_rounded, size: 35),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        widget.profile.name,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.profile.email,
+                        style: const TextStyle(
+                          color: TripCircleColors.secondaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      const Text(
+                        'On-device preview · This profile is not a secure account. Events remain on this phone.',
+                      ),
+                      const SizedBox(height: 24),
+                      OutlinedButton.icon(
+                        onPressed: signOut,
+                        icon: const Icon(Icons.logout_rounded),
+                        label: const Text('Sign out'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+    floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+    floatingActionButton: FloatingActionButton(
+      tooltip: 'Add event',
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              CreateEventPage(store: widget.store, onCreated: eventCreated),
+        ),
+      ),
+      backgroundColor: TripCircleColors.blue,
+      foregroundColor: Colors.white,
+      shape: const CircleBorder(),
+      child: const Icon(Icons.add_rounded, size: 30),
+    ),
+    bottomNavigationBar: BottomAppBar(
+      height: 72,
+      padding: EdgeInsets.zero,
+      shape: const CircularNotchedRectangle(),
+      notchMargin: 8,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _BottomTab(
+            label: 'Events',
+            icon: Icons.event_note_rounded,
+            selected: tab == 0,
+            onTap: () => setState(() => tab = 0),
+          ),
+          const SizedBox(width: 64),
+          _BottomTab(
+            label: 'Profile',
+            icon: Icons.person_outline_rounded,
+            selected: tab == 1,
+            onTap: () => setState(() => tab = 1),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _BottomTab extends StatelessWidget {
+  const _BottomTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: SizedBox(
+      width: 78,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            color: selected
+                ? TripCircleColors.blue
+                : TripCircleColors.secondaryText,
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected
+                  ? TripCircleColors.blue
+                  : TripCircleColors.secondaryText,
+            ),
+          ),
+        ],
       ),
     ),
   );

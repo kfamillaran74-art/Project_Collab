@@ -4,9 +4,10 @@ import 'app_ui.dart';
 import 'event_store.dart';
 
 class CreateEventPage extends StatefulWidget {
-  const CreateEventPage({super.key, required this.store});
+  const CreateEventPage({super.key, required this.store, this.onCreated});
 
   final EventStore store;
+  final ValueChanged<TripEvent>? onCreated;
 
   @override
   State<CreateEventPage> createState() => _CreateEventPageState();
@@ -114,8 +115,11 @@ class _CreateEventPageState extends State<CreateEventPage> {
                 label: 'Continue',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) =>
-                        EventDetailsPage(store: widget.store, days: days),
+                    builder: (_) => EventDetailsPage(
+                      store: widget.store,
+                      days: days,
+                      onCreated: widget.onCreated,
+                    ),
                   ),
                 ),
               ),
@@ -128,10 +132,16 @@ class _CreateEventPageState extends State<CreateEventPage> {
 }
 
 class EventDetailsPage extends StatefulWidget {
-  const EventDetailsPage({super.key, required this.store, required this.days});
+  const EventDetailsPage({
+    super.key,
+    required this.store,
+    required this.days,
+    this.onCreated,
+  });
 
   final EventStore store;
   final int days;
+  final ValueChanged<TripEvent>? onCreated;
 
   @override
   State<EventDetailsPage> createState() => _EventDetailsPageState();
@@ -185,6 +195,10 @@ class _EventDetailsPageState extends State<EventDetailsPage> {
     try {
       await widget.store.saveEvent(event);
       if (!mounted) return;
+      if (widget.onCreated != null) {
+        widget.onCreated!(event);
+        return;
+      }
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
           builder: (_) =>
@@ -307,10 +321,16 @@ class _EventDetailsPageState extends State<EventDetailsPage> {
 }
 
 class MyEventsPage extends StatefulWidget {
-  const MyEventsPage({super.key, required this.store, this.initialEvent});
+  const MyEventsPage({
+    super.key,
+    required this.store,
+    this.initialEvent,
+    this.showCreateAction = true,
+  });
 
   final EventStore store;
   final TripEvent? initialEvent;
+  final bool showCreateAction;
 
   @override
   State<MyEventsPage> createState() => _MyEventsPageState();
@@ -381,17 +401,19 @@ class _MyEventsPageState extends State<MyEventsPage> {
     appBar: AppBar(
       backgroundColor: TripCircleColors.background,
       title: const Text('My events'),
-      actions: [
-        IconButton(
-          tooltip: 'Create event',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CreateEventPage(store: widget.store),
-            ),
-          ),
-          icon: const Icon(Icons.add_rounded),
-        ),
-      ],
+      actions: widget.showCreateAction
+          ? [
+              IconButton(
+                tooltip: 'Create event',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CreateEventPage(store: widget.store),
+                  ),
+                ),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ]
+          : [],
     ),
     body: SafeArea(
       child: Center(
@@ -442,15 +464,16 @@ class _MyEventsPageState extends State<MyEventsPage> {
                         style: TextStyle(color: TripCircleColors.secondaryText),
                       ),
                       const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                CreateEventPage(store: widget.store),
+                      if (widget.showCreateAction)
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  CreateEventPage(store: widget.store),
+                            ),
                           ),
+                          child: const Text('Create an event'),
                         ),
-                        child: const Text('Create an event'),
-                      ),
                     ],
                   ),
                 );
